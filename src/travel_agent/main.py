@@ -260,7 +260,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Input error: {exc}", file=sys.stderr)
         return 2
 
-    max_iterations = args.max_iterations or settings.max_iterations
+    max_iterations = (
+        settings.max_iterations if args.max_iterations is None else args.max_iterations
+    )
     if max_iterations < 1:
         print("--max-iterations must be at least 1.", file=sys.stderr)
         return 2

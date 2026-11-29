@@ -122,6 +122,40 @@ def test_invalid_travel_request_returns_structured_422(
     assert "Departure city must differ" in " ".join(body["error"]["details"])
 
 
+def test_unsupported_destination_returns_structured_422(
+    web_client: tuple[TestClient, Path],
+) -> None:
+    client, _ = web_client
+    response = client.post("/api/itineraries", json=_payload(destination="Tokyo"))
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"]["code"] == "validation_error"
+    assert "Unsupported destination" in " ".join(body["error"]["details"])
+
+
+def test_destination_alias_is_canonicalized(
+    web_client: tuple[TestClient, Path],
+) -> None:
+    client, _ = web_client
+    response = client.post("/api/itineraries", json=_payload(destination="roma"))
+    assert response.status_code == 200
+    plan = response.json()["plan"]
+    assert plan["request"]["destination"] == "Rome"
+    assert plan["selected_flight"]["destination_city"] == "Rome"
+
+
+def test_offline_food_only_interest_still_generates_a_plan(
+    web_client: tuple[TestClient, Path],
+) -> None:
+    client, _ = web_client
+    payload = _payload()
+    payload["request"]["interests"] = ["food"]
+    response = client.post("/api/itineraries", json=payload)
+    assert response.status_code == 200
+    plan = response.json()["plan"]
+    assert any(day["activities"] for day in plan["daily_itinerary"])
+
+
 def test_live_mode_without_key_returns_structured_503(
     web_client: tuple[TestClient, Path],
 ) -> None:

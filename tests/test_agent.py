@@ -17,7 +17,8 @@ from travel_agent.llm_client import (
     ScriptedOfflineLLM,
 )
 from travel_agent.schemas import TravelPlan, TravelRequest
-from travel_agent.tools import build_default_registry
+from travel_agent.tools import ToolDefinition, build_default_registry
+from travel_agent.tools.errors import ToolError
 from travel_agent.utils.trace_logger import TraceLogger
 
 
@@ -281,6 +282,8 @@ def test_agent_rejects_modified_request_object(
 ) -> None:
     bad_payload = deepcopy(paris_plan.model_dump(mode="json"))
     bad_payload["request"]["destination"] = "Berlin"
+    bad_payload["selected_flight"]["destination_city"] = "Berlin"
+    bad_payload["selected_flight"]["destination_airport"] = "BER"
     llm = QueueLLM(
         [
             LLMResponse(content=json.dumps(bad_payload)),
@@ -418,3 +421,61 @@ def test_scripted_offline_client_replans_when_first_itinerary_is_over_budget(
     ]
     assert len(planner_calls) == 2
     assert events[-1]["status"] == "success"
+
+
+def test_offline_client_broadens_interests_for_food_only_request(
+    paris_request: TravelRequest,
+) -> None:
+    request = paris_request.model_copy(update={"interests": ["food"]})
+    agent = TravelAgent(
+        llm=ScriptedOfflineLLM(request),
+        registry=build_default_registry(),
+        max_iterations=10,
+    )
+
+    plan = agent.run(request)
+
+    assert plan.request.interests == ["food"]
+    assert any(day.activities for day in plan.daily_itinerary)
+    assert any("broader simulated" in note.lower() for note in plan.practical_notes)
+
+
+def test_offline_client_broadens_unsupported_interest(
+    paris_request: TravelRequest,
+) -> None:
+    request = paris_request.model_copy(update={"interests": ["gastronomy"]})
+    agent = TravelAgent(
+        llm=ScriptedOfflineLLM(request),
+        registry=build_default_registry(),
+        max_iterations=10,
+    )
+
+    plan = agent.run(request)
+
+    assert any(day.activities for day in plan.daily_itinerary)
+
+
+def test_offline_client_reports_unschedulable_planner_cleanly(
+    paris_request: TravelRequest,
+) -> None:
+    registry = build_default_registry()
+    definition = registry.get("create_daily_itinerary")
+    assert definition is not None
+
+    def _fail(**_: Any) -> dict[str, Any]:
+        raise ToolError("No supplied attraction could be scheduled.")
+
+    registry._tools[definition.name] = ToolDefinition(
+        name=definition.name,
+        description=definition.description,
+        input_model=definition.input_model,
+        handler=_fail,
+    )
+    agent = TravelAgent(
+        llm=ScriptedOfflineLLM(paris_request),
+        registry=registry,
+        max_iterations=10,
+    )
+
+    with pytest.raises(AgentError, match="could not schedule"):
+        agent.run(paris_request)

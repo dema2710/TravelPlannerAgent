@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from travel_agent.main import load_request_file
+from travel_agent.main import load_request_file, main
 
 
 def _write_request(tmp_path: Path, **overrides: Any) -> Path:
@@ -58,3 +58,12 @@ def test_request_file_rejects_unsupported_departure_city(tmp_path: Path) -> None
     path = _write_request(tmp_path, departure_city="Madrid")
     with pytest.raises(ValueError, match="Unsupported departure city"):
         load_request_file(path)
+
+
+def test_cli_rejects_zero_max_iterations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _write_request(tmp_path)
+    code = main(["--offline", "--request", str(path), "--max-iterations", "0"])
+    assert code == 2
+    assert "at least 1" in capsys.readouterr().err

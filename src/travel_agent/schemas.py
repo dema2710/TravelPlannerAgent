@@ -18,6 +18,7 @@ from travel_agent.mock_data import (
     resolve_city,
     resolve_departure_city,
     supported_departure_names,
+    supported_destination_names,
 )
 from travel_agent.utils.money import normalize_currency
 
@@ -66,7 +67,13 @@ class TravelRequest(DomainModel):
         cleaned = " ".join(value.split())
         if not cleaned:
             raise ValueError("Destination cannot be empty.")
-        return cleaned
+        city = resolve_city(cleaned)
+        if city is None:
+            supported = ", ".join(supported_destination_names())
+            raise ValueError(
+                f"Unsupported destination '{cleaned}'. Supported destinations: {supported}."
+            )
+        return city.name
 
     @field_validator("departure_city", mode="before")
     @classmethod
@@ -400,6 +407,10 @@ class TravelPlan(DomainModel):
         if flight.origin_city.casefold() != request.departure_city.casefold():
             raise ValueError(
                 "Selected flight origin_city must match the requested departure_city."
+            )
+        if flight.destination_city.casefold() != request.destination.casefold():
+            raise ValueError(
+                "Selected flight destination_city must match the requested destination."
             )
         if hotel.check_in != request.start_date or hotel.check_out != request.end_date:
             raise ValueError("Accommodation dates must match the requested trip dates.")

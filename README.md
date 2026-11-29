@@ -40,7 +40,7 @@ There is no LangChain or LangGraph. The loop in `src/travel_agent/agent.py` is i
 - **Offline deterministic mode** with a clearly labelled scripted fake model, so tests and demonstrations need no API key.
 - **CLI** with progress messages and a formatted final plan.
 - **FastAPI web application** on `localhost:8000` with a responsive HTML/CSS/JavaScript interface, offline/live mode selection, loading states, error states, and a structured JSON API.
-- **91 offline pytest tests** covering schemas, tools, registry, agent recovery, maximum iterations, trace output, and web API behavior.
+- **101 offline pytest tests** covering schemas, tools, registry, agent recovery, maximum iterations, trace output, and web API behavior.
 
 ---
 
@@ -432,7 +432,7 @@ The suite is fully offline and never requires `DEEPSEEK_API_KEY`. It covers:
 - FastAPI homepage/static assets, config and health endpoints;
 - offline itinerary generation through the web API, structured validation errors, and live-mode availability errors.
 
-Expected result: `91 passed` (the installed FastAPI/Starlette TestClient may emit one dependency deprecation warning).
+Expected result: `101 passed` (the installed FastAPI/Starlette TestClient may emit one dependency deprecation warning).
 
 ---
 
@@ -596,7 +596,7 @@ Traces never include the API key or HTTP authorization headers.
 - **Departure must differ from destination:** the application does not support a same-city trip from the default Prague origin to a Prague destination; specify another departure city.
 - **One traveller:** costs and flight seats are per traveller. Group pricing is out of scope.
 - **Fixed, simulated FX rates:** no live exchange-rate service.
-- **Supported cities only:** seven European destinations; unsupported destinations produce a clear tool error.
+- **Supported cities only:** seven European destinations; unsupported destinations are rejected with a clear validation error, and aliases/lowercase names are canonicalized.
 - **14-day limit and minimum one overnight stay.**
 - **Scripted offline mode is not a reasoning model:** it deliberately follows a simple deterministic decision tree and is labelled as such. Use live mode to see the LLM choose tools itself.
 - **No booking, payment, or reservation functionality.**
@@ -634,7 +634,7 @@ Traces never include the API key or HTTP authorization headers.
 | FastAPI website with polished responsive frontend | `web/app.py`, `web/service.py`, and `web/static/` |
 | Structured web API and error responses | `/api/itineraries`, `/api/config`, `/api/health`; Pydantic and JSON error envelopes |
 | Robust validation/error handling | Request, tool, API, JSON, schema, and iteration boundaries |
-| Automated tests | 91 pytest tests, all offline |
+| Automated tests | 101 pytest tests, all offline |
 | Professional README | This document |
 
 ---

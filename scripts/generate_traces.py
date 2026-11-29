@@ -103,7 +103,9 @@ def main(argv: list[str] | None = None) -> int:
 
     TRACE_DIR.mkdir(parents=True, exist_ok=True)
     registry = build_default_registry()
-    max_iterations = args.max_iterations or settings.max_iterations
+    max_iterations = (
+        settings.max_iterations if args.max_iterations is None else args.max_iterations
+    )
     failures = 0
 
     for request, trace_path, run_id in REQUESTS:

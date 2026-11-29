@@ -61,6 +61,16 @@ def test_request_rejects_unsupported_departure_city() -> None:
         TravelRequest.model_validate(_request(departure_city="Madrid"))
 
 
+def test_request_canonicalizes_destination() -> None:
+    request = TravelRequest.model_validate(_request(destination="roma"))
+    assert request.destination == "Rome"
+
+
+def test_request_rejects_unsupported_destination() -> None:
+    with pytest.raises(ValidationError, match="Unsupported destination"):
+        TravelRequest.model_validate(_request(destination="Atlantis"))
+
+
 def test_request_rejects_same_departure_and_destination() -> None:
     with pytest.raises(ValidationError, match="Departure city must differ"):
         TravelRequest.model_validate(_request(destination="Prague"))
@@ -210,6 +220,14 @@ def test_plan_rejects_flight_from_wrong_departure_city(paris_plan: TravelPlan) -
     payload["selected_flight"]["origin_city"] = "Vienna"
     payload["selected_flight"]["origin_airport"] = "VIE"
     with pytest.raises(ValidationError, match="origin_city"):
+        TravelPlan.model_validate(payload)
+
+
+def test_plan_rejects_flight_to_wrong_destination(paris_plan: TravelPlan) -> None:
+    payload = deepcopy(paris_plan.model_dump(mode="json"))
+    payload["selected_flight"]["destination_city"] = "Vienna"
+    payload["selected_flight"]["destination_airport"] = "VIE"
+    with pytest.raises(ValidationError, match="destination_city"):
         TravelPlan.model_validate(payload)
 
 

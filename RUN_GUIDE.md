@@ -1,5 +1,5 @@
 # Travel Planner Agent - Windows 11 Run Guide
-PyCharm + PowerShell instructions for this project. Run commands from the project root. The path contains spaces, so quote it.
+PyCharm + PowerShell instructions for this project. Run commands from the project root. The directory name contains no spaces; the quoted paths below remain safe to copy as-is.
 ## Runtime architecture
 - **CLI mode** is a one-shot command-line program and does not start a server.
 - **Website mode** starts a local FastAPI/Uvicorn server on `127.0.0.1:8000`.
@@ -11,7 +11,7 @@ PyCharm + PowerShell instructions for this project. Run commands from the projec
 Start from the project root:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\Travel Planner Agent'
+Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\TravelPlannerAgent'
 .\.venv\Scripts\Activate.ps1
 python -m travel_agent.web
 ```
@@ -39,10 +39,10 @@ The CLI exits by itself after one plan. Press `Ctrl+C` only to interrupt it, the
 
 ## Initial setup (once)
 ### 1. Open the project and select the interpreter
-In PyCharm, use **File > Open** and select `C:\Users\demch\PycharmProjects\Travel Planner Agent`. Open the terminal with `Alt+F12`. Under **File > Settings > Project: Travel Planner Agent > Python Interpreter**, select `.venv\Scripts\python.exe`.
+In PyCharm, use **File > Open** and select `C:\Users\demch\PycharmProjects\TravelPlannerAgent`. Open the terminal with `Alt+F12`. Under **File > Settings > Project: TravelPlannerAgent > Python Interpreter**, select `.venv\Scripts\python.exe`.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\Travel Planner Agent'
+Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\TravelPlannerAgent'
 .\.venv\Scripts\python.exe --version
 ```
 
@@ -144,7 +144,7 @@ Use `exit` to close the terminal after the application has stopped.
 python -m pytest -q
 ```
 
-Verified result: `91 passed` (one third-party TestClient deprecation warning may appear). Tests are offline and require no API key.
+Verified result: `101 passed` (one third-party TestClient deprecation warning may appear). Tests are offline and require no API key.
 
 ## Traces
 Regenerate the two offline demo traces, or use `--live` for DeepSeek:
@@ -216,7 +216,7 @@ python -m pip install -e ".[dev]"
 Get-Location
 Test-Path -LiteralPath ".\.env"
 Test-Path -LiteralPath ".\src\travel_agent"
-Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\Travel Planner Agent'
+Set-Location -LiteralPath 'C:\Users\demch\PycharmProjects\TravelPlannerAgent'
 ```
 
 For direct execution without activation:

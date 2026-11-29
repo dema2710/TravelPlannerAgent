@@ -10,10 +10,14 @@ import openai
 from openai import OpenAI
 
 from travel_agent.config import Settings
+from travel_agent.mock_data import INTEREST_ALIASES
 from travel_agent.schemas import TravelRequest
 from travel_agent.utils.money import round_money
 
 OFFLINE_MODEL_NAME = "offline-scripted-fake"
+
+# Used only when the requested interests match no schedulable non-food activity.
+FALLBACK_INTERESTS: tuple[str, ...] = tuple(sorted(set(INTEREST_ALIASES.values())))
 
 
 class LLMError(RuntimeError):
@@ -163,6 +167,7 @@ class ScriptedOfflineLLM:
         self._call_counter = 0
         self._info_requests = 0
         self._planner_calls = 0
+        self._broad_interests_used = False
         self._selected_flight: dict[str, Any] | None = None
         self._selected_hotel: dict[str, Any] | None = None
 
@@ -217,6 +222,10 @@ class ScriptedOfflineLLM:
                 )
             self._info_requests += 1
             include_budget = self._info_requests == 1
+            attraction_interests = self.request.interests
+            if "search_attractions" in failures and not self._broad_interests_used:
+                attraction_interests = list(FALLBACK_INTERESTS)
+                self._broad_interests_used = True
             calls = [
                 self._next_call(
                     "get_weather",
@@ -263,7 +272,7 @@ class ScriptedOfflineLLM:
                     "search_attractions",
                     {
                         "destination": self.request.destination,
-                        "interests": self.request.interests,
+                        "interests": attraction_interests,
                         "dietary_preferences": self.request.dietary_restrictions,
                         "currency": self.request.currency,
                     },
@@ -296,14 +305,40 @@ class ScriptedOfflineLLM:
             if attraction["category"] != "food"
         ]
         if not non_food:
-            raise LLMError("The simulated attraction search returned no schedulable activities.")
+            if not self._broad_interests_used:
+                # A valid interest such as "food" can surface dining only. Retry the
+                # catalogue search with broader interests instead of failing outright.
+                self._broad_interests_used = True
+                return LLMResponse(
+                    content=None,
+                    tool_calls=[
+                        self._next_call(
+                            "search_attractions",
+                            {
+                                "destination": self.request.destination,
+                                "interests": list(FALLBACK_INTERESTS),
+                                "dietary_preferences": self.request.dietary_restrictions,
+                                "currency": self.request.currency,
+                            },
+                        )
+                    ],
+                    metadata={"provider": self.provider_name, "finish_reason": "tool_calls"},
+                )
+            raise LLMError(
+                "The simulated attraction search returned no schedulable non-food activities, "
+                "even after broadening the interests."
+            )
 
         if planner_data is None:
             if self._planner_calls >= 2:
                 raise LLMError("The offline scripted planner could not produce feasible days.")
-            selected = non_food if self._planner_calls == 0 else self._affordable_attractions(
-                non_food, planner_data
-            )
+            if self._planner_calls > 0:
+                # The planner itself reported an error. Retrying the same set would
+                # repeat the failure, so stop with a clear message instead of crashing.
+                raise LLMError(
+                    "The simulated day planner could not schedule the supplied attractions."
+                )
+            selected = non_food
             self._planner_calls += 1
             return LLMResponse(
                 content=None,
@@ -442,6 +477,18 @@ class ScriptedOfflineLLM:
             "travelling; this plan uses simulated data."
         )
 
+        practical_notes = [
+            "All data in this offline run is simulated and deterministic; no service is booked.",
+            "The day planner assumes 30-minute transfers between activities and respects "
+            "simulated opening days and hours.",
+            f"Daily meal estimates use a simulated {weather_data['destination']} food allowance.",
+        ]
+        if self._broad_interests_used:
+            practical_notes.append(
+                "No simulated non-food activity matched every requested interest, so this "
+                "offline demo used a broader simulated catalogue selection."
+            )
+
         return {
             "request": self.request.model_dump(mode="json"),
             "summary": (
@@ -466,12 +513,7 @@ class ScriptedOfflineLLM:
                 "budget_respected": respected,
             },
             "recommendations": recommendations,
-            "practical_notes": [
-                "All data in this offline run is simulated and deterministic; no service is booked.",
-                "The day planner assumes 30-minute transfers between activities and respects "
-                "simulated opening days and hours.",
-                f"Daily meal estimates use a simulated {weather_data['destination']} food allowance.",
-            ],
+            "practical_notes": practical_notes,
             "data_disclaimer": (
                 "All weather, flight, accommodation, attraction, and price information in this "
                 "plan is simulated for coursework. It is not verified real-time data and must "
